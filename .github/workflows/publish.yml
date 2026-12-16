@@ -1,0 +1,58 @@
+name: Publish Loomform
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: publish-loomform
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Copy the standalone studio to the Pages branch
+        id: site
+        run: |
+          set -euo pipefail
+          test -s Loomform.html
+          git fetch origin refs/heads/gh-pages:refs/remotes/origin/gh-pages
+          site="$RUNNER_TEMP/site"
+          git worktree add --detach "$site" origin/gh-pages
+          cp Loomform.html "$site/index.html"
+          source_sha=$(git rev-parse HEAD)
+          cd "$site"
+          touch .nojekyll
+          git add index.html .nojekyll
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --allow-empty -m "Publish Loomform from $source_sha"
+          git push origin HEAD:refs/heads/gh-pages
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # Pushes from GITHUB_TOKEN do not trigger the normal Pages build.
+      - name: Request and verify the Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ steps.site.outputs.revision }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/pages/builds"
+          gh api -X POST "$endpoint"
+          for attempt in {1..45}; do
+            result=$(gh api "$endpoint/latest" --jq '[.commit,.status] | join(" ")')
+            echo "$result"
+            case "$result" in
+              "$REVISION built") exit 0 ;;
+              "$REVISION errored") exit 1 ;;
+            esac
+            sleep 10
+          done
+          exit 1
