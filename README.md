@@ -20,6 +20,8 @@ Open **Loomform-Handoff.html** locally for the design history, screenshots, code
 
 Work on a branch, run the handoff checklist, and include the results and any limitations in your pull request. Check a physical swatch before relying on material estimates. Preserve image credits, licenses and attribution details in the gallery. Generated studies do not establish Diné authorship.
 
-## Publish a studio update
+## Automatic publishing
 
-GitHub Pages serves the root of the `gh-pages` branch. Changes to `main` require a separate deployment. After testing the latest `main`, copy `Loomform.html` to `index.html` on `gh-pages`, keep `.nojekyll`, then commit and push that branch. Check the live studio and gallery after the Pages build finishes.
+Every push to `main`, including a merged pull request, starts [Publish Loomform](https://github.com/hiyngit/Loomform/actions/workflows/publish.yml). The workflow copies the latest standalone `Loomform.html` to `index.html` on `gh-pages` and checks that GitHub Pages builds that revision. The handoff and practice image stay on `main`. Keep the studio self-contained and make changes on `main` through a tested pull request.
+
+If a deployment fails, check the workflow logs and use **Run workflow** on `main` to retry. To undo an application change, revert it on `main` and push the revert.

@@ -37,7 +37,7 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --allow-empty -m "Publish Loomform from $source_sha"
           git push origin HEAD:refs/heads/gh-pages
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      # Pushes from GITHUB_TOKEN do not trigger the normal Pages build.
+      # Allow automatic builds to start before requesting a build as a fallback.
       - name: Request and verify the Pages build
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,7 +45,10 @@ jobs:
         run: |
           set -euo pipefail
           endpoint="repos/$GITHUB_REPOSITORY/pages/builds"
-          gh api -X POST "$endpoint"
+          sleep 10
+          if [[ $(gh api "$endpoint/latest" --jq .commit) != "$REVISION" ]]; then
+            gh api -X POST "$endpoint"
+          fi
           for attempt in {1..45}; do
             result=$(gh api "$endpoint/latest" --jq '[.commit,.status] | join(" ")')
             echo "$result"
